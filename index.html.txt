@@ -1,0 +1,452 @@
+เกมส์
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เกมทดสอบหมู่เลือด ABO & Rh - โรงพยาบาลชีววิทยา</title>
+    <style>
+        :root {
+            --primary: #c0392b;
+            --primary-dark: #962d22;
+            --secondary: #2980b9;
+            --accent: #27ae60;
+            --bg: #f4f7f6;
+            --card-bg: #ffffff;
+            --text: #2c3e50;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Sarabun', Arial, sans-serif; }
+        body { background-color: var(--bg); color: var(--text); padding: 20px; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        
+        .game-container { background: var(--card-bg); width: 100%; max-width: 850px; border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); padding: 30px; position: relative; overflow: hidden; min-height: 550px; display: flex; flex-direction: column; justify-content: space-between; }
+        
+        .header { text-align: center; border-bottom: 2px solid #eee; padding-bottom: 15px; margin-bottom: 20px; }
+        .header h1 { color: var(--primary); font-size: 24px; }
+        
+        .screen { display: none; flex-direction: column; align-items: center; justify-content: center; flex-grow: 1; text-align: center; }
+        .screen.active { display: flex; }
+
+        /* General UI Elements */
+        .btn { background: var(--primary); color: white; border: none; padding: 12px 28px; font-size: 18px; border-radius: 25px; cursor: pointer; transition: all 0.2s; font-weight: bold; margin-top: 15px; }
+        .btn:hover { background: var(--primary-dark); transform: translateY(-2px); }
+        .btn:disabled { background: #ccc; cursor: not-allowed; transform: none; }
+        
+        .countdown { font-size: 80px; font-weight: bold; color: var(--primary); }
+        
+        /* Drag and Drop Zone */
+        .drag-container { display: flex; justify-content: space-around; width: 100%; margin: 20px 0; align-items: center; }
+        .draggable { cursor: grab; padding: 10px; background: #fff3f3; border: 2px dashed var(--primary); border-radius: 10px; user-select: none; font-weight: bold; transition: transform 0.2s; }
+        .draggable:active { cursor: grabbing; transform: scale(1.05); }
+        .dropzone { width: 160px; height: 160px; border: 3px dashed #bdc3c7; border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 14px; color: #7f8c8d; background: #fafafa; }
+        
+        /* Tubes and Blood Test */
+        .tubes-container { display: flex; justify-content: space-around; width: 100%; margin: 20px 0; }
+        .tube-box { border: 2px solid #ddd; padding: 15px; border-radius: 10px; width: 30%; background: #fdfdfd; text-align: center; }
+        .tube { width: 40px; height: 100px; border: 3px solid #7f8c8d; border-radius: 0 0 20px 20px; margin: 10px auto; position: relative; background: #eef2f3; overflow: hidden; }
+        .blood-sample { position: absolute; bottom: 0; width: 100%; height: 0%; background: #e74c3c; transition: height 0.5s; }
+        .clumping { background-image: radial-gradient(#900 30%, transparent 31%); background-size: 8px 8px; }
+
+        /* Options Grid */
+        .options-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 15px; width: 100%; }
+        .opt-btn { background: #eef2f3; border: 2px solid #bdc3c7; padding: 12px; font-size: 16px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        .opt-btn.selected { background: var(--secondary); color: white; border-color: #2980b9; }
+
+        /* Matching Mission */
+        .match-box { display: flex; flex-direction: column; gap: 10px; width: 100%; text-align: left; margin-top: 10px; }
+        .match-row { display: flex; justify-content: space-between; align-items: center; background: #f8f9fa; padding: 8px 15px; border-radius: 8px; border: 1px solid #e9ecef; }
+        .match-row select { padding: 6px; border-radius: 5px; border: 1px solid #ccc; font-size: 14px; }
+
+        /* Modal / Popup */
+        .modal { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; padding: 20px; box-sizing: border-radius: 16px; }
+        .modal-content { background: white; padding: 25px; border-radius: 12px; max-width: 500px; width: 100%; text-align: center; }
+        .modal-content h3 { color: var(--primary); margin-bottom: 10px; }
+        .modal-content p { margin-bottom: 15px; font-size: 15px; text-align: left; line-height: 1.5; }
+
+        /* Summary Tables */
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; text-align: left; }
+        th, td { border: 1px solid #ddd; padding: 6px 10px; }
+        th { background-color: var(--secondary); color: white; }
+    </style>
+</head>
+<body>
+
+<div class="game-container">
+    <div class="header">
+        <h1>🏥 โรงพยาบาลชีววิทยา: เลือดและการให้เลือด</h1>
+        <small id="mission-indicator">ภารกิจเตรียมพร้อม</small>
+    </div>
+
+    <!-- Intro Screen -->
+    <div id="screen-intro" class="screen active">
+        <div style="font-size: 60px;">👨‍⚕️🔬</div>
+        <h2>ยินดีต้อนรับสู่ห้องปฏิบัติการวิทยาศาสตร์การแพทย์!</h2>
+        <p style="margin: 15px 0; color: #555;">สวัสดีครับนักเทคนิคการแพทย์! วันนี้เรามีภารกิจตรวจหมู่เลือด ABO/Rh ให้กับผู้ป่วย รวมถึงเลือกถุงเลือดที่ปลอดภัย และทดสอบความรู้เกี่ยวกับเซลล์เม็ดเลือด</p>
+        <button class="btn" onclick="startCountdown()">START MISSION</button>
+    </div>
+
+    <!-- Countdown Screen -->
+    <div id="screen-countdown" class="screen">
+        <h2>กำลังเตรียมห้องปฏิบัติการ...</h2>
+        <div class="countdown" id="cd-number">5</div>
+    </div>
+
+    <!-- Mission 1: Blood Draw -->
+    <div id="screen-m1" class="screen">
+        <h3>ภารกิจที่ 1: เจาะเก็บตัวอย่างเลือดผู้ป่วย</h3>
+        <p>ลากเข็มฉีดยาไปที่แขนของผู้ป่วยเพื่อเก็บตัวอย่างเลือด</p>
+        <div class="drag-container">
+            <div class="draggable" draggable="true" id="syringe" ondragstart="drag(event)">💉 เข็มเก็บเลือด</div>
+            <div class="dropzone" ondrop="dropM1(event)" ondragover="allowDrop(event)">🩸 แขนผู้ป่วย (ลากมาวางที่นี่)</div>
+        </div>
+        <div id="m1-status" style="font-weight: bold; color: var(--accent);"></div>
+    </div>
+
+    <!-- Mission 2: Testing ABO & Rh -->
+    <div id="screen-m2" class="screen">
+        <h3>ภารกิจที่ 2: ทดสอบหมู่เลือด ABO & Rh</h3>
+        <p>นำตัวอย่างเลือดหยดลงในหลอดทดสอบทั้ง 3 ช่องเพื่อสังเกตการจับกลุ่ม (Clumping)</p>
+        <button class="btn" id="btn-drop-blood" onclick="runBloodTest()" style="margin-bottom: 15px;">🧪 หยดเลือดลงในหลอดทดสอบ</button>
+        
+        <div class="tubes-container">
+            <div class="tube-box">
+                <h4>Anti-A</h4>
+                <div class="tube"><div class="blood-sample" id="sample-a"></div></div>
+                <small id="res-a">-</small>
+            </div>
+            <div class="tube-box">
+                <h4>Anti-B</h4>
+                <div class="tube"><div class="blood-sample" id="sample-b"></div></div>
+                <small id="res-b">-</small>
+            </div>
+            <div class="tube-box">
+                <h4>Anti-Rh</h4>
+                <div class="tube"><div class="blood-sample" id="sample-rh"></div></div>
+                <small id="res-rh">-</small>
+            </div>
+        </div>
+
+        <p><strong>ผู้ป่วยคนนี้มีหมู่เลือดใด?</strong></p>
+        <div class="options-grid" id="m2-options">
+            <button class="opt-btn" onclick="selectM2('A+')">A+</button>
+            <button class="opt-btn" onclick="selectM2('A-')">A-</button>
+            <button class="opt-btn" onclick="selectM2('B+')">B+</button>
+            <button class="opt-btn" onclick="selectM2('B-')">B-</button>
+            <button class="opt-btn" onclick="selectM2('AB+')">AB+</button>
+            <button class="opt-btn" onclick="selectM2('AB-')">AB-</button>
+            <button class="opt-btn" onclick="selectM2('O+')">O+</button>
+            <button class="opt-btn" onclick="selectM2('O-')">O-</button>
+        </div>
+        <button class="btn" id="btn-submit-m2" onclick="submitM2()" disabled style="margin-top: 15px;">ยืนยันคำตอบ</button>
+    </div>
+
+    <!-- Mission 3: Blood Transfusion -->
+    <div id="screen-m3" class="screen">
+        <h3>ภารกิจที่ 3: เลือกถุงเลือดให้ผู้ป่วยอย่างปลอดภัย</h3>
+        <p>ผู้ป่วยของคุณมีหมู่เลือด <span id="m3-patient-type" style="color:var(--primary); font-weight:bold;">-</span></p>
+        <p>โปรดเลือกถุงเลือดที่ผู้ป่วยคนนี้<b>สามารถรับได้อย่างปลอดภัย</b> (เลือกได้มากกว่า 1 ข้อ):</p>
+        <div class="options-grid" id="m3-options" style="margin-top: 20px;">
+            <button class="opt-btn" onclick="toggleM3('A+')">🩸 A+</button>
+            <button class="opt-btn" onclick="toggleM3('A-')">🩸 A-</button>
+            <button class="opt-btn" onclick="toggleM3('B+')">🩸 B+</button>
+            <button class="opt-btn" onclick="toggleM3('B-')">🩸 B-</button>
+            <button class="opt-btn" onclick="toggleM3('AB+')">🩸 AB+</button>
+            <button class="opt-btn" onclick="toggleM3('AB-')">🩸 AB-</button>
+            <button class="opt-btn" onclick="toggleM3('O+')">🩸 O+</button>
+            <button class="opt-btn" onclick="toggleM3('O-')">🩸 O-</button>
+        </div>
+        <button class="btn" onclick="submitM3()" style="margin-top:20px;">ตรวจสอบการจ่ายเลือด</button>
+    </div>
+
+    <!-- Mission 4: Blood Cells Functions -->
+    <div id="screen-m4" class="screen">
+        <h3>ภารกิจที่ 4: จับคู่หน้าที่ของเซลล์เม็ดเลือด</h3>
+        <p>ระบุชื่อเซลล์เม็ดเลือดให้ตรงกับหน้าที่ที่กำหนด:</p>
+        <div class="match-box" id="match-container">
+            <!-- Dynamic rows generated by JS -->
+        </div>
+        <button class="btn" onclick="submitM4()" style="margin-top:15px;">ส่งคำตอบภารกิจที่ 4</button>
+    </div>
+
+    <!-- Summary / Mission Complete Screen -->
+    <div id="screen-summary" class="screen">
+        <h2>🎉 MISSION COMPLETE! 🎉</h2>
+        <h3 style="margin: 10px 0;">คะแนนรวมของคุณ: <span id="final-score" style="color:var(--accent);">10/10</span></h3>
+        <hr style="width:100%; margin:10px 0;">
+        
+        <h4>📑 สรุปหลักการทางชีววิทยาและการแพทย์</h4>
+        <div style="max-height: 250px; overflow-y: auto; width: 100%; margin-top: 10px;">
+            <p><b>1. กฎ Universal Donor / Recipient:</b></p>
+            <p>- <b>O Negative (O-)</b> = Universal Donor (ให้เลือดได้ทุกหมู่เพราะไม่มี Antigen A, B, Rh)</p>
+            <p>- <b>AB Positive (AB+)</b> = Universal Recipient (รับเลือดได้ทุกหมู่เพราะไม่มี Antibody A, B, Rh)</p>
+
+            <p style="margin-top:10px;"><b>2. ตารางหน้าที่ของเม็ดเลือด (Blood Cell Functions):</b></p>
+            <table>
+                <thead>
+                    <tr><th>ชนิดของเม็ดเลือด</th><th>หน้าที่หลัก</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><b>Erythrocyte (RBC)</b></td><td>ลำเลียง O₂ จากปอดไปเนื้อเยื่อ และ CO₂ กลับสู่ปอด รักษาสมดุลกรด-ด่าง</td></tr>
+                    <tr><td><b>Neutrophil</b></td><td>กำจัดแบคทีเรีย/เชื้อรา (Phagocytosis) เป็นด่านแรกของการอักเสบเฉียบพลัน</td></tr>
+                    <tr><td><b>Eosinophil</b></td><td>กำจัดพยาธิ และมีบทบาทในปฏิกิริยาภูมิแพ้/การอักเสบ</td></tr>
+                    <tr><td><b>Basophil</b></td><td>หลั่ง Histamine (กระตุ้นภูมิแพ้) และ Heparin (ยับยั้งการแข็งตัวของเลือด)</td></tr>
+                    <tr><td><b>Monocyte</b></td><td>เปลี่ยนเป็น Macrophage กินเชื้อโรค/เซลล์ตาย นำเสนอแอนติเจน</td></tr>
+                    <tr><td><b>Lymphocyte</b></td><td>สร้างภูมิคุ้มกันจำเพาะ (B cell, T cell, NK cell)</td></tr>
+                    <tr><td><b>Platelet</b></td><td>ช่วยห้ามเลือด (Hemostasis) และซ่อมแซมผนังหลอดเลือด</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <button class="btn" onclick="location.reload()">เล่นใหม่อีกครั้ง</button>
+    </div>
+
+    <!-- Explanation Pop-up Modal -->
+    <div class="modal" id="popup-modal">
+        <div class="modal-content">
+            <h3 id="modal-title">ผลการตรวจสอบ</h3>
+            <p id="modal-text">คำอธิบาย...</p>
+            <button class="btn" onclick="closeModal()">ตกลง / ไปต่อ</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Game State
+    const bloodTypes = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+    let targetType = "";
+    let selectedM2 = "";
+    let selectedM3 = [];
+    let score = 0;
+    let nextStepCallback = null;
+
+    const cellData = [
+        { name: "Erythrocyte (RBC)", desc: "ลำเลียง O₂/CO₂ และรักษาสมดุลกรด-ด่าง" },
+        { name: "Neutrophil", desc: "กำจัดแบคทีเรีย/เชื้อรา (ด่านแรกในการอักเสบเฉียบพลัน)" },
+        { name: "Eosinophil", desc: "กำจัดพยาธิ และควบคุมปฏิกิริยาภูมิแพ้" },
+        { name: "Basophil", desc: "หลั่ง Histamine (ภูมิแพ้) และ Heparin (ต้านการแข็งตัวของเลือด)" },
+        { name: "Monocyte", desc: "เปลี่ยนเป็น Macrophage กินเชื้อโรค และนำเสนอแอนติเจน" },
+        { name: "Lymphocyte", desc: "สร้างภูมิคุ้มกันจำเพาะ (B cell, T cell, NK cell)" },
+        { name: "Platelet", desc: "ช่วยห้ามเลือด (Hemostasis) และสร้างลิ่มเลือด" }
+    ];
+
+    // Helper Functions for Screen Switching
+    function showScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+    }
+
+    // Onboarding Countdown
+    function startCountdown() {
+        targetType = bloodTypes[Math.floor(Math.random() * bloodTypes.length)];
+        showScreen('screen-countdown');
+        let count = 5;
+        const cdElem = document.getElementById('cd-number');
+        const timer = setInterval(() => {
+            count--;
+            if (count > 0) {
+                cdElem.innerText = count;
+            } else if (count === 0) {
+                cdElem.innerText = "GO!";
+            } else {
+                clearInterval(timer);
+                document.getElementById('mission-indicator').innerText = "ภารกิจที่ 1: เก็บตัวอย่างเลือด";
+                showScreen('screen-m1');
+            }
+        }, 800);
+    }
+
+    // Mission 1: Drag & Drop
+    function allowDrop(ev) { ev.preventDefault(); }
+    function drag(ev) { ev.dataTransfer.setData("text", ev.target.id); }
+    function dropM1(ev) {
+        ev.preventDefault();
+        document.getElementById('m1-status').innerText = "✅ เก็บตัวอย่างเลือดสำเร็จเรียบร้อย!";
+        setTimeout(() => {
+            document.getElementById('mission-indicator').innerText = "ภารกิจที่ 2: ทดสอบหมู่เลือด";
+            showScreen('screen-m2');
+        }, 1200);
+    }
+
+    // Mission 2: Testing ABO & Rh
+    function runBloodTest() {
+        document.getElementById('btn-drop-blood').disabled = true;
+        const hasA = targetType.includes("A");
+        const hasB = targetType.includes("B");
+        const isRhPlus = targetType.includes("+");
+
+        // Fill blood
+        document.getElementById('sample-a').style.height = "70%";
+        document.getElementById('sample-b').style.height = "70%";
+        document.getElementById('sample-rh').style.height = "70%";
+
+        setTimeout(() => {
+            if (hasA) {
+                document.getElementById('sample-a').classList.add('clumping');
+                document.getElementById('res-a').innerText = "เกิดการจับกลุ่ม (Clumping)";
+            } else {
+                document.getElementById('res-a').innerText = "ไม่จับกลุ่ม (No Clumping)";
+            }
+
+            if (hasB) {
+                document.getElementById('sample-b').classList.add('clumping');
+                document.getElementById('res-b').innerText = "เกิดการจับกลุ่ม (Clumping)";
+            } else {
+                document.getElementById('res-b').innerText = "ไม่จับกลุ่ม (No Clumping)";
+            }
+
+            if (isRhPlus) {
+                document.getElementById('sample-rh').classList.add('clumping');
+                document.getElementById('res-rh').innerText = "เกิดการจับกลุ่ม (Clumping)";
+            } else {
+                document.getElementById('res-rh').innerText = "ไม่จับกลุ่ม (No Clumping)";
+            }
+        }, 600);
+    }
+
+    function selectM2(type) {
+        selectedM2 = type;
+        document.querySelectorAll('#m2-options .opt-btn').forEach(b => {
+            b.classList.remove('selected');
+            if(b.innerText === type) b.classList.add('selected');
+        });
+        document.getElementById('btn-submit-m2').disabled = false;
+    }
+
+    function submitM2() {
+        const isCorrect = (selectedM2 === targetType);
+        if (isCorrect) score += 3;
+
+        let explanation = `<b>ผลการเฉลย:</b> ผู้ป่วยมีหมู่เลือด <b>${targetType}</b><br><br>`;
+        explanation += `<b>เหตุผลประกอบ:</b><br>`;
+        explanation += `- Anti-A: ${targetType.includes("A") ? "เกิดการจับกลุ่ม = มี Antigen A บนเม็ดเลือดแดง" : "ไม่จับกลุ่ม = ไม่มี Antigen A"}<br>`;
+        explanation += `- Anti-B: ${targetType.includes("B") ? "เกิดการจับกลุ่ม = มี Antigen B บนเม็ดเลือดแดง" : "ไม่จับกลุ่ม = ไม่มี Antigen B"}<br>`;
+        explanation += `- Anti-Rh: ${targetType.includes("+") ? "เกิดการจับกลุ่ม = มี Antigen Rh (Rh Positive)" : "ไม่จับกลุ่ม = ไม่มี Antigen Rh (Rh Negative)"}`;
+
+        showPopup(isCorrect ? "ถูกต้องแม่นยำ! (+3 คะแนน)" : "ตอบไม่ถูกต้อง!", explanation, () => {
+            document.getElementById('mission-indicator').innerText = "ภารกิจที่ 3: จ่ายเลือดให้ผู้ป่วย";
+            document.getElementById('m3-patient-type').innerText = targetType;
+            showScreen('screen-m3');
+        });
+    }
+
+    // Mission 3: Blood Transfusion
+    function toggleM3(type) {
+        const btn = Array.from(document.querySelectorAll('#m3-options .opt-btn')).find(b => b.innerText.includes(type));
+        if (selectedM3.includes(type)) {
+            selectedM3 = selectedM3.filter(t => t !== type);
+            btn.classList.remove('selected');
+        } else {
+            selectedM3.push(type);
+            btn.classList.add('selected');
+        }
+    }
+
+    function getValidDonors(type) {
+        const isAB = type.includes("AB");
+        const isA = type.includes("A") && !isAB;
+        const isB = type.includes("B") && !isAB;
+        const isO = type.includes("O");
+        const isPlus = type.includes("+");
+
+        let valid = [];
+        bloodTypes.forEach(donor => {
+            let donorBase = donor.replace(/[+-]/g, '');
+            let donorRhPlus = donor.includes("+");
+
+            // ABO Rules
+            let aboOk = false;
+            if (isAB) aboOk = true;
+            else if (isA && (donorBase === "A" || donorBase === "O")) aboOk = true;
+            else if (isB && (donorBase === "B" || donorBase === "O")) aboOk = true;
+            else if (isO && donorBase === "O") aboOk = true;
+
+            // Rh Rules
+            let rhOk = false;
+            if (isPlus) rhOk = true; // Rh+ receives both Rh+ and Rh-
+            else if (!donorRhPlus) rhOk = true; // Rh- receives only Rh-
+
+            if (aboOk && rhOk) valid.push(donor);
+        });
+        return valid;
+    }
+
+    function submitM3() {
+        const validDonors = getValidDonors(targetType);
+        const isMatch = selectedM3.length === validDonors.length && selectedM3.every(val => validDonors.includes(val));
+
+        if (isMatch) score += 3;
+
+        let exp = `<b>ผู้ป่วยหมู่เลือด ${targetType} สามารถรับเลือดได้จาก:</b><br>`;
+        exp += `<span style="color:var(--accent); font-weight:bold;">${validDonors.join(", ")}</span><br><br>`;
+        exp += `<b>หลักการสำคัญ:</b><br>`;
+        exp += `- <b>Universal Donor (ผู้ให้สากล):</b> O Negative (O-) สามารถให้ได้แก่ทุกหมู่เลือด เนื่องจากไม่มี Antigen A, B และ Rh บนเม็ดเลือดแดง<br>`;
+        exp += `- <b>Universal Recipient (ผู้รับสากล):</b> AB Positive (AB+) สามารถรับเลือดได้จากทุกหมู่ เนื่องจากไม่มี Antibody ต้าน A, B หรือ Rh ในพลาสมา`;
+
+        showPopup(isMatch ? "เลือกถุงเลือดถูกต้อง ปลอดภัย! (+3 คะแนน)" : "คำตอบยังไม่ถูกต้อง/ไม่ครบถ้วน!", exp, () => {
+            setupM4();
+            document.getElementById('mission-indicator').innerText = "ภารกิจที่ 4: หน้าที่เซลล์เม็ดเลือด";
+            showScreen('screen-m4');
+        });
+    }
+
+    // Mission 4: Cell Functions Matching
+    function setupM4() {
+        const container = document.getElementById('match-container');
+        container.innerHTML = "";
+        
+        // Shuffle options for dropdown
+        const names = cellData.map(c => c.name);
+
+        cellData.forEach((item, index) => {
+            let row = document.createElement('div');
+            row.className = 'match-row';
+            
+            let descSpan = document.createElement('span');
+            descSpan.innerHTML = `<b>${index+1}.</b> ${item.desc}`;
+            
+            let select = document.createElement('select');
+            select.id = `m4-select-${index}`;
+            select.innerHTML = `<option value="">-- เลือกเม็ดเลือด --</option>` + 
+                names.map(n => `<option value="${n}">${n}</option>`).join('');
+
+            row.appendChild(descSpan);
+            row.appendChild(select);
+            container.appendChild(row);
+        });
+    }
+
+    function submitM4() {
+        let correctCount = 0;
+        cellData.forEach((item, index) => {
+            const val = document.getElementById(`m4-select-${index}`).value;
+            if (val === item.name) correctCount++;
+        });
+
+        if (correctCount === 7) score += 4;
+        else if (correctCount >= 4) score += 2;
+
+        let exp = `คุณจับคู่ถูกต้องทั้งหมด <b>${correctCount} จาก 7 ข้อ</b><br><br>`;
+        exp += `<b>สรุปความรู้:</b> เม็ดเลือดแต่ละชนิดมีหน้าที่จำเพาะในการปกป้องและรักษาสมดุลของร่างกาย การจำแนกรูปร่างและหน้าที่ถือเป็นหัวใจสำคัญของงานเทคนิคการแพทย์!`;
+
+        showPopup("ประเมินผลภารกิจที่ 4", exp, () => {
+            document.getElementById('mission-indicator').innerText = "ภารกิจเสร็จสิ้น!";
+            document.getElementById('final-score').innerText = `${score} / 10 คะแนน`;
+            showScreen('screen-summary');
+        });
+    }
+
+    // Popup Handling
+    function showPopup(title, text, callback) {
+        document.getElementById('modal-title').innerText = title;
+        document.getElementById('modal-text').innerHTML = text;
+        document.getElementById('popup-modal').style.display = 'flex';
+        nextStepCallback = callback;
+    }
+
+    function closeModal() {
+        document.getElementById('popup-modal').style.display = 'none';
+        if (nextStepCallback) nextStepCallback();
+    }
+</script>
+
+</body>
+</html>
